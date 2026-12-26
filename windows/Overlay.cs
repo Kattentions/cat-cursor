@@ -80,7 +80,7 @@ sealed class Overlay
         {
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
-            var tf = new TypingFlee(); double realIdle = 0; P2? lastRealP = null;
+            var tf = new TypingFlee(); bool homing = false; double realIdle = 0; P2? lastRealP = null;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; bool sparkShowing = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -118,7 +118,11 @@ sealed class Overlay
                 bool touched = m.leftClicks + m.rightClicks + m.otherClicks > 0 || m.scroll != 0 || (lastRealP is P2 lp0 && M.hypot(m.p.x - lp0.x, m.p.y - lp0.y) > 0.5);
                 if (touched) realIdle = 0; else realIdle += dt;
                 lastRealP = m.p;
+                bool wasTyping = tf.typing;
                 tf.Step(dt, typed, realIdle < 0.05, deaf, model.set.hideTyping, realIdle);
+                if (wasTyping && !tf.typing) homing = true;                 // typing stopped: walk back instead of dashing
+                if (tf.typing || touched || M.hypot(m.p.x - follower.pos.x, m.p.y - follower.pos.y) < 45) homing = false;   // gap against the real pointer (follower.gap was the standstill lure while typing)
+                follower.capSpeed = homing ? 300 : 0;
                 ears.left = ears.right = ears.other = ears.events = 0; ears.scroll = 0;
 
                 double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy);

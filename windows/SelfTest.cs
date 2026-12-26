@@ -121,6 +121,15 @@ static class SelfTest
             var tf2 = new TypingFlee(); for (int i = 0; i < 60; i++) tf2.Step(1 / 60.0, i == 3, false, false, false, 9);
             Check("typing: nothing when the setting is off", !tf2.typing);
         }
+        {   // slow way home after typing: capped speed and facing the pointer
+            f = Fresh(); f.capSpeed = 300; f.jump(new P2(100, 500)); Go(1, f, (t, i) => At(500, 500));
+            Check("homing: still on the way after 1 s", f.gap > 60, f.gap);
+            Check("homing: runs facing the pointer", Math.Abs(M.wrapAngle(f.anim.heading)) < 0.3f, f.anim.heading);
+            Go(3, f, (t, i) => At(500, 500));
+            Check("homing: gets there", f.gap < 45, f.gap);
+            f = Fresh(); f.jump(new P2(100, 500)); Go(1, f, (t, i) => At(500, 500));
+            Check("homing: without the cap it flies back", f.gap < 45, f.gap);
+        }
 
         File.WriteAllText(path, log.ToString()); return ok;
     }

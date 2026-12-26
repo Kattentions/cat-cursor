@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using D = System.Drawing;
 
 static class Native
 {
@@ -98,42 +99,111 @@ static class Reach
     }
 }
 
-/// Swaps every Windows cursor for a dot (or for nothing): the arrow, text beam, hand, resizing arrows, spinners and the rest.
+/// Swaps every Windows cursor for a cat-coloured one. The arrow is the dot the cat runs to; the
+/// others keep their shape (text beam, a paw for the hand, resize arrows, hourglass, crosshair...)
+/// so the pointer still says what it is standing on.
 static class SystemPointer
 {
     // every OCR_* cursor: normal, ibeam, wait, cross, up, size, icon, sizenwse, sizenesw, sizewe, sizens, sizeall, no, hand, appstarting, help, pin, person
-    static readonly uint[] Ids = { 32512, 32513, 32514, 32515, 32516, 32640, 32641, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651, 32671, 32672 };
+    public static readonly uint[] Ids = { 32512, 32513, 32514, 32515, 32516, 32640, 32641, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651, 32671, 32672 };
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
+    static readonly D.Color Ink = D.Color.FromArgb(0xC2, 0x3A, 0x54), Dark = D.Color.FromArgb(64, 64, 64);
 
     public static void Replace(bool dot, double scale)
     {
         lock (gate)
         {
-            foreach (var id in Ids) { var c = Make(dot, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
+            foreach (var id in Ids) { var c = Make(id, dot, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
             changed = true;
         }
     }
     public static void Restore(bool force = false) { lock (gate) { if (!changed && !force) return; Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); changed = false; } }   // reload the user's own set
 
-    static IntPtr Make(bool dot, double scale)
+    static IntPtr Make(uint id, bool dot, double scale)
     {
         int n = Math.Max(32, Native.GetSystemMetrics(13));
         using (var s = new Surface(n, n))
         {
             s.Clear();
-            if (dot) using (var g = System.Drawing.Graphics.FromImage(s.bmp))
-                {
-                    float r = 4.5f * (float)scale, m = n / 2f; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    g.FillEllipse(System.Drawing.Brushes.White, m - r, m - r, 2 * r, 2 * r); float q = r - 1.5f * (float)scale;
-                    using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(64, 64, 64))) g.FillEllipse(b, m - q, m - q, 2 * q, 2 * q);
-                }
+            if (dot) using (var g = D.Graphics.FromImage(s.bmp)) Draw(id, g, n, (float)scale);
             var pixels = new byte[n * n * 4]; Marshal.Copy(s.bits, pixels, 0, pixels.Length);
             int row = (n + 15) / 16 * 2; var mask = new byte[row * n]; for (int i = 0; i < mask.Length; i++) mask[i] = 255;
             var info = new Native.ICONINFO { x = n / 2, y = n / 2, mask = Native.CreateBitmap(n, n, 1, 1, mask), color = Native.CreateBitmap(n, n, 1, 32, pixels) };
             var c = Native.CreateIconIndirect(ref info); Native.DeleteObject(info.mask); Native.DeleteObject(info.color); return c;
         }
     }
+
+    static void Dot(D.Graphics g, int n, float scale)
+    {
+        float r = 4.5f * scale, m = n / 2f;
+        g.FillEllipse(D.Brushes.White, m - r, m - r, 2 * r, 2 * r);
+        float q = r - 1.5f * scale;
+        using (var b = new D.SolidBrush(Dark)) g.FillEllipse(b, m - q, m - q, 2 * q, 2 * q);
+    }
+
+    static void Draw(uint id, D.Graphics g, int n, float scale)
+    {
+        g.SmoothingMode = D.Drawing2D.SmoothingMode.AntiAlias;
+        float u = n / 32f;
+        D.Pen Line(D.Color c, float w) => new D.Pen(c, w) { StartCap = D.Drawing2D.LineCap.Round, EndCap = D.Drawing2D.LineCap.Round, LineJoin = D.Drawing2D.LineJoin.Round };
+        D.PointF[] Pts(params float[] a) { var p = new D.PointF[a.Length / 2]; for (int i = 0; i < p.Length; i++) p[i] = new D.PointF(a[2 * i] * u, a[2 * i + 1] * u); return p; }
+        void Seg(params float[] a) { var p = Pts(a); using (var w = Line(D.Color.White, 5.2f * u)) using (var c = Line(Ink, 2.4f * u)) { g.DrawLines(w, p); g.DrawLines(c, p); } }
+        void Poly(params float[] a) { var p = Pts(a); using (var w = Line(D.Color.White, 5.2f * u)) using (var c = Line(Ink, 2.4f * u)) { g.DrawPolygon(w, p); g.DrawPolygon(c, p); } }
+        void Blob(float cx, float cy, float rx, float ry)
+        {
+            using (var w = new D.SolidBrush(D.Color.White)) g.FillEllipse(w, (cx - rx - 1.3f) * u, (cy - ry - 1.3f) * u, 2 * (rx + 1.3f) * u, 2 * (ry + 1.3f) * u);
+            using (var b = new D.SolidBrush(Ink)) g.FillEllipse(b, (cx - rx) * u, (cy - ry) * u, 2 * rx * u, 2 * ry * u);
+        }
+        void Ring(float cx, float cy, float r) { using (var w = Line(D.Color.White, 5.2f * u)) using (var c = Line(Ink, 2.4f * u)) { g.DrawEllipse(w, (cx - r) * u, (cy - r) * u, 2 * r * u, 2 * r * u); g.DrawEllipse(c, (cx - r) * u, (cy - r) * u, 2 * r * u, 2 * r * u); } }
+        void Arc(float x, float y, float w2, float h2, float start, float sweep) { using (var pw = Line(D.Color.White, 5.2f * u)) using (var pc = Line(Ink, 2.4f * u)) { g.DrawArc(pw, x * u, y * u, w2 * u, h2 * u, start, sweep); g.DrawArc(pc, x * u, y * u, w2 * u, h2 * u, start, sweep); } }
+
+        switch (id)
+        {
+            case 32513:   // text beam
+                Seg(16, 7, 16, 25); Seg(12, 7, 20, 7); Seg(12, 25, 20, 25); break;
+            case 32514:   // busy: hourglass
+                Poly(10, 7, 22, 7, 17.5f, 16, 22, 25, 10, 25, 14.5f, 16); break;
+            case 32515:   // crosshair
+                Seg(8, 16, 24, 16); Seg(16, 8, 16, 24); break;
+            case 32516:   // up arrow
+                Seg(16, 26, 16, 9); Seg(11, 14, 16, 8, 21, 14); break;
+            case 32642:   // NW-SE resize
+                Seg(8.5f, 8.5f, 23.5f, 23.5f); Seg(8.5f, 13.5f, 8.5f, 8.5f, 13.5f, 8.5f); Seg(23.5f, 18.5f, 23.5f, 23.5f, 18.5f, 23.5f); break;
+            case 32643:   // NE-SW resize
+                Seg(23.5f, 8.5f, 8.5f, 23.5f); Seg(18.5f, 8.5f, 23.5f, 8.5f, 23.5f, 13.5f); Seg(13.5f, 23.5f, 8.5f, 23.5f, 8.5f, 18.5f); break;
+            case 32644:   // left-right resize
+                Seg(8, 16, 24, 16); Seg(12, 12, 8, 16, 12, 20); Seg(20, 12, 24, 16, 20, 20); break;
+            case 32645:   // up-down resize
+                Seg(16, 8, 16, 24); Seg(12, 12, 16, 8, 20, 12); Seg(12, 20, 16, 24, 20, 20); break;
+            case 32646:   // move: both arrows, a little longer so the middle stays open
+                Seg(5, 16, 27, 16); Seg(8.5f, 13, 5, 16, 8.5f, 19); Seg(23.5f, 13, 27, 16, 23.5f, 19);
+                Seg(16, 5, 16, 27); Seg(13, 8.5f, 16, 5, 19, 8.5f); Seg(13, 23.5f, 16, 27, 19, 23.5f); break;
+            case 32648:   // not allowed
+                Ring(16, 16, 8); Seg(10.6f, 10.6f, 21.4f, 21.4f); break;
+            case 32649:   // hand -> a paw
+                Blob(9.8f, 13.6f, 2.5f, 2.5f); Blob(13.5f, 10.2f, 2.6f, 2.6f); Blob(18.5f, 10.2f, 2.6f, 2.6f); Blob(22.2f, 13.6f, 2.5f, 2.5f);
+                Blob(16, 21.6f, 6.6f, 5.4f); break;
+            case 32650:   // working in background: dot + small hourglass
+                Dot(g, n, scale); Poly(21.5f, 4, 28.5f, 4, 25, 9, 28.5f, 14, 21.5f, 14, 25, 9); break;
+            case 32651:   // help: dot + question mark
+                Dot(g, n, scale);
+                using (var gp = new D.Drawing2D.GraphicsPath()) using (var fam = new D.FontFamily("Segoe UI"))
+                {
+                    gp.AddString("?", fam, (int)D.FontStyle.Bold, 15f * u, new D.PointF(21f * u, -3f * u), D.StringFormat.GenericTypographic);
+                    using (var pw = new D.Pen(D.Color.White, 3.2f * u) { LineJoin = D.Drawing2D.LineJoin.Round }) g.DrawPath(pw, gp);
+                    using (var br = new D.SolidBrush(Ink)) g.FillPath(br, gp);
+                }
+                break;
+            case 32671:   // location: a pin
+                Ring(16, 11.5f, 5.6f); Seg(16, 17, 16, 27); break;
+            case 32672:   // person
+                Ring(16, 10.5f, 4.2f); Arc(7.5f, 17, 17, 15, 180, 180); break;
+            default:      // arrow (and anything unknown): the dot
+                Dot(g, n, scale); break;
+        }
+    }
+
     /// What the arrow looks like right now, as a number. For the tests.
     public static unsafe long Fingerprint()
     {

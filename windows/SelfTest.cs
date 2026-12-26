@@ -206,16 +206,47 @@ static class SelfTest
         var model = new Model(); model.set.sounds = true;
         void Wait(double secs) { var f = new DispatcherFrame(); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(secs) }; t.Tick += (o, e) => { t.Stop(); f.Continue = false; }; t.Start(); Dispatcher.PushFrame(f); }
         Exception bad = null; app.DispatcherUnhandledException += (o, e) => { bad = e.Exception; e.Handled = true; };
+        void Move(int x, int y)
+        {
+            var vs = System.Windows.Forms.Screen.PrimaryScreen.Bounds;      // no MOUSEEVENTF_VIRTUALDESK: absolute coords are relative to the primary screen
+            int dx = (int)Math.Round((x - vs.Left) * 65535.0 / (vs.Width - 1)), dy = (int)Math.Round((y - vs.Top) * 65535.0 / (vs.Height - 1));
+            Native.SendInput(1, new[] { new Native.MOUSEINPUT { dx = dx, dy = dy, flags = 0x8001 } }, System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MOUSEINPUT)));
+        }
         var m = new TrayMenu(model, new Overlay(model), () => { }, () => { });
         m.ShowAt(new Point(1200, 950)); Wait(0.6);
         Check("the menu opens by the pointer", m.IsLoaded && m.ActualWidth > 200 && m.ActualHeight > 150 && bad == null, m.ActualWidth + "x" + m.ActualHeight + " at " + m.Left + "," + m.Top + " " + bad);
         Check("it stays inside the screen", m.Left >= 0 && m.Top >= 0, m.Left + "," + m.Top);
         Shot(Path.Combine(dir, "menu.png"));
-        m.ShowStyles(); Wait(0.5);
-        Check("the style list opens", m.StylesOpen && m.IsVisible && bad == null, bad);
-        Shot(Path.Combine(dir, "menu-styles.png"));
+        var sp = m.StyleRowPoint(); Move((int)sp.X, (int)sp.Y); Wait(0.8);
+        Native.GetCursorPos(out var cp);
+        Check("the pointer reaches the Style row", Math.Abs(cp.x - sp.X) < 6 && Math.Abs(cp.y - sp.Y) < 6, cp.x + "," + cp.y + " want " + sp.X + "," + sp.Y + " over=" + m.RowHovered);
+        Check("hovering the Style row opens the list", m.StylesOpen && m.IsVisible && bad == null, "open=" + m.StylesOpen + " vis=" + m.IsVisible + " " + bad);
+        Shot(Path.Combine(dir, "menu-hover.png"));
+        var lp = m.StyleListPoint(); Move((int)lp.X, (int)lp.Y); Wait(0.5);
+        Check("the list stays open over the list", m.StylesOpen && m.IsVisible, "open=" + m.StylesOpen + " lp=" + lp.X + "," + lp.Y);
+        Shot(Path.Combine(dir, "menu-hover-list.png"));
+        Move((int)sp.X, (int)(sp.Y + 160)); Wait(0.8);
+        Check("the list closes when the pointer leaves", !m.StylesOpen && m.IsVisible && bad == null, "open=" + m.StylesOpen + " " + bad);
         m.Dismiss(); Wait(0.3);
         Check("it closes without errors", bad == null && !m.IsVisible, bad);
+        // near the corner of the screen, the way the tray opens it
+        var m2 = new TrayMenu(model, new Overlay(model), () => { }, () => { });
+        m2.ShowAt(new Point(1900, 1060)); Wait(0.6);
+        var sp2 = m2.StyleRowPoint(); Move((int)sp2.X, (int)sp2.Y); Wait(0.8);
+        Check("the Style list opens near the screen edge", m2.StylesOpen && m2.StyleConnected && m2.IsVisible && bad == null, "open=" + m2.StylesOpen + " win=" + m2.Left + "," + m2.Top + " sp2=" + sp2.X + "," + sp2.Y + " " + m2.StyleInfo() + " " + bad);
+        Shot(Path.Combine(dir, "menu-edge-styles.png"));
+        m2.Dismiss(); Wait(0.3);
+        // look at what the swapped cursors are
+        Directory.CreateDirectory(Path.Combine(dir, "cursors"));
+        SystemPointer.Replace(true, 1);
+        foreach (var id in SystemPointer.Ids)
+            using (var b = new Bitmap(96, 96)) using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(0x88, 0x88, 0x88));
+                IntPtr dc = g.GetHdc(); Native.DrawIconEx(dc, 0, 0, Native.LoadCursor(IntPtr.Zero, (IntPtr)id), 96, 96, 0, IntPtr.Zero, 3); g.ReleaseHdc(dc); Native.GdiFlush();
+                b.Save(Path.Combine(dir, "cursors", id + ".png"), ImageFormat.Png);
+            }
+        SystemPointer.Restore();
         File.WriteAllText(Path.Combine(dir, "menutest.txt"), log.ToString()); return ok;
     }
 

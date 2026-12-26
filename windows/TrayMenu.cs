@@ -138,14 +138,38 @@ sealed class TrayMenu : Window
                 CornerRadius = new CornerRadius(18), Background = Card, BorderBrush = Rule, BorderThickness = new Thickness(1), Padding = new Thickness(6), Margin = new Thickness(12), MinWidth = 190,
                 Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Opacity = 0.2, Direction = 270, Color = Colors.Black }, Child = scroller
             };
-            styles = new Popup { Child = body, PlacementTarget = styleRow, Placement = PlacementMode.Right, HorizontalOffset = 14, VerticalOffset = -30, AllowsTransparency = true, StaysOpen = false, PopupAnimation = PopupAnimation.Fade };
+            styles = new Popup { Child = body, PlacementTarget = styleRow, Placement = PlacementMode.Right, HorizontalOffset = 14, VerticalOffset = -30, AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade };
             body.MouseEnter += (o, e) => linger.Stop();
             body.MouseLeave += (o, e) => { linger.Stop(); linger.Start(); };
         }
+        // Near the tray the menu sits at the right edge of the screen: there is no room on the
+        // right, and a Popup placed that way never opens.  Pick the side with room.
+        var wa = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
+        var rowX = styleRow.PointToScreen(new Point(0, 0)).X;
+        bool right = rowX + styleRow.ActualWidth + 230 <= wa.Right;
+        styles.Placement = right ? PlacementMode.Right : PlacementMode.Left;
+        styles.HorizontalOffset = right ? 14 : -14;
         styles.IsOpen = true;
     }
 
     public bool StylesOpen => styles != null && styles.IsOpen;
+    internal bool RowHovered => styleRow != null && styleRow.IsMouseOver;
+    internal Point StyleRowPoint() => styleRow.PointToScreen(new Point(styleRow.ActualWidth / 2, styleRow.ActualHeight / 2));
+    internal Point StyleListPoint()
+    {
+        if (styles?.Child is UIElement c) try { return c.PointToScreen(new Point(c.RenderSize.Width / 2, c.RenderSize.Height / 2)); } catch (InvalidOperationException) { return new Point(-2, -2); }
+        return new Point(-1, -1);
+    }
+    internal bool StyleConnected => styles?.Child is UIElement c && PresentationSource.FromVisual(c) != null;
+    internal string StyleInfo()
+    {
+        var c = styles?.Child as UIElement;
+        if (c == null) return "no popup";
+        var src = PresentationSource.FromVisual(c);
+        string pos = "-";
+        if (src != null) { try { var p = c.PointToScreen(new Point(0, 0)); pos = p.X + "," + p.Y; } catch { } }
+        return "open=" + styles.IsOpen + " connected=" + (src != null) + " size=" + c.RenderSize.Width + "x" + c.RenderSize.Height + " at " + pos + " pt=" + styles.PlacementTarget?.ToString();
+    }
 
     public void ShowAt(System.Drawing.Point p)
     {

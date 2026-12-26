@@ -80,6 +80,7 @@ sealed class Overlay
         {
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
+            bool fleeing = false; int fleeDir = 1; double fleeT = 0, realIdle = 0; P2? lastRealP = null;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; bool sparkShowing = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -113,20 +114,32 @@ sealed class Overlay
                     m = new MouseSample { p = new P2(at.x / S, -at.y / S), left = Down(swapped ? 2 : 1), right = Down(swapped ? 1 : 2), other = Down(4), leftClicks = swapped ? ears.right : ears.left, rightClicks = swapped ? ears.left : ears.right, otherClicks = ears.other, scroll = ears.scroll, volume = said, busy = busy, small = menu, typed = typed };
                     said = null;
                 }
-                if (typed && !deaf && model.set.hideTyping && follower.idle > 0.3) typing = true;
+                // Real pointer idle: while typing the follower is fed a lure, so make our own tally.
+                bool touched = m.leftClicks + m.rightClicks + m.otherClicks > 0 || m.scroll != 0 || (lastRealP is P2 lp0 && M.hypot(m.p.x - lp0.x, m.p.y - lp0.y) > 0.5);
+                if (touched) realIdle = 0; else realIdle += dt;
+                lastRealP = m.p;
+                if (typed && !deaf && model.set.hideTyping && realIdle > 0.3) typing = true;
                 ears.left = ears.right = ears.other = ears.events = 0; ears.scroll = 0;
 
                 double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy);
-                var was = follower.pos; follower.step(dt, m);
+                var was = follower.pos;
+                // Typing: run off to a random side first and fade out on the way, instead of fading in place.
+                if (typing && !fleeing) { fleeing = true; fleeDir = M.random(0, 1) < 0.5 ? -1 : 1; fleeT = 0; }
+                var feed = m;
+                if (fleeing) { fleeT += dt; feed.p = new P2(follower.pos.x + fleeDir * 60, follower.pos.y); }
+                follower.step(dt, feed);
                 if (script == null && follower.cue is Act cue) model.Sound(cue);
-                if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
+                if (realIdle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
+                if (!typing) fleeing = false;
 
                 // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
                 string want = script != null || !model.set.hidePointer || away ? "own" : (model.set.showDot && !typing ? "dot" : "none") + S;
                 if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
                 if (raise > 2) raise = 0;
 
-                fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
+                if (fleeing) { if (fleeT > 0.15) fade += (0 - fade) * (1 - Math.Exp(-4.5 * dt)); }
+                else fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
+                if (fleeing && fade < 0.02) fleeing = false;
                 double z = S * k * follower.shrink, x0 = follower.pos.x * S - Rig.OriginX * z, y0 = -follower.pos.y * S + Rig.OriginY * z;
                 int left = (int)Math.Floor(x0), bottom = (int)Math.Ceiling(y0), w = (int)Math.Ceiling(Rig.CanvasW * z) + 1, h = (int)Math.Ceiling(Rig.CanvasH * z) + 1;
                 if (fade > 0.01 || script != null)

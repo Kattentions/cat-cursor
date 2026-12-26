@@ -33,6 +33,7 @@ static class Program
             if (After("--screentest") is string shots) return SelfTest.Screen(shots) ? 0 : 1;
             if (After("--studiotest") is string win) return SelfTest.StudioTest(win) ? 0 : 1;
             if (After("--menutest") is string menu) return SelfTest.MenuTest(menu) ? 0 : 1;
+            if (After("--cursortest") is string cur) return SelfTest.CursorTest(cur) ? 0 : 1;
             return Run(args);
         }
         catch (Exception e)

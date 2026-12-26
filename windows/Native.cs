@@ -164,7 +164,7 @@ static class SystemPointer
         void MoveArm(float deg)
         {
             var p = new D.Drawing2D.GraphicsPath();
-            p.AddPolygon(P(16, 3, 20.2f, 9.8f, 17.4f, 9.8f, 17.4f, 12.8f, 14.6f, 12.8f, 14.6f, 9.8f, 11.8f, 9.8f));
+            p.AddPolygon(P(16, 4, 19.4f, 10.0f, 17.2f, 10.0f, 17.2f, 12.0f, 14.8f, 12.0f, 14.8f, 10.0f, 12.6f, 10.0f));
             if (deg != 0) using (var m = new D.Drawing2D.Matrix()) { m.RotateAt(deg, new D.PointF(16 * u, 16 * u)); p.Transform(m); }
             parts.Add(p);
         }
@@ -193,21 +193,21 @@ static class SystemPointer
             case 32648:   // not allowed
                 {
                     var ring = new D.Drawing2D.GraphicsPath(D.Drawing2D.FillMode.Alternate);
-                    ring.AddEllipse(7.5f * u, 7.5f * u, 17 * u, 17 * u); ring.AddEllipse(11.9f * u, 11.9f * u, 8.2f * u, 8.2f * u);
+                    ring.AddEllipse(7.8f * u, 7.8f * u, 16.4f * u, 16.4f * u); ring.AddEllipse(11.1f * u, 11.1f * u, 9.8f * u, 9.8f * u);
                     parts.Add(ring);
-                    Rect(8, 14, 16, 4); TurnLast(45);
+                    Rect(9.2f, 14.85f, 13.6f, 2.3f); TurnLast(45);
                     break;
                 }
             case 32649:   // hand -> a paw
-                Disc(9.6f, 13.7f, 2.35f, 2.35f); Disc(13.6f, 9.9f, 2.45f, 2.45f); Disc(18.4f, 9.9f, 2.45f, 2.45f); Disc(22.4f, 13.7f, 2.35f, 2.35f);
-                Disc(16, 21.8f, 6.4f, 5.3f); break;
+                Disc(8.4f, 12.6f, 1.6f, 1.6f); Disc(13.2f, 8.6f, 1.7f, 1.7f); Disc(18.8f, 8.6f, 1.7f, 1.7f); Disc(23.6f, 12.6f, 1.6f, 1.6f);
+                Disc(16, 21.5f, 5.0f, 4.2f); break;
             case 32650:   // working in background: dot + small hourglass
                 dot = true; Poly(21.5f, 4, 28.5f, 4, 25, 9); Poly(21.5f, 14, 28.5f, 14, 25, 9); break;
             case 32651:   // help: dot + question mark
                 dot = true;
                 using (var gp = new D.Drawing2D.GraphicsPath()) using (var fam = new D.FontFamily("Segoe UI"))
                 {
-                    gp.AddString("?", fam, (int)D.FontStyle.Bold, 15f * u, new D.PointF(21f * u, -3f * u), D.StringFormat.GenericTypographic);
+                    gp.AddString("?", fam, (int)D.FontStyle.Bold, 13.5f * u, new D.PointF(21.4f * u, -1.5f * u), D.StringFormat.GenericTypographic);
                     parts.Add((D.Drawing2D.GraphicsPath)gp.Clone());
                 }
                 break;
@@ -226,11 +226,13 @@ static class SystemPointer
         if (dot) Dot(g, n, scale);
         if (parts.Count > 0)
         {
-            // White first over every part (fill + a 3 px pen for the rim), dark on top: the rim stays outside only.
-            using (var wb = new D.SolidBrush(D.Color.White)) using (var wp = new D.Pen(D.Color.White, 3.0f * u) { LineJoin = D.Drawing2D.LineJoin.Round })
+            // White first over every part (fill + a pen for the rim), dark on top: the rim stays outside only.
+            // Both pens use round joins so the corners of the shapes are rounded.
+            float round = 2.2f * u;
+            using (var wb = new D.SolidBrush(D.Color.White)) using (var wp = new D.Pen(D.Color.White, 3.0f * u + round) { LineJoin = D.Drawing2D.LineJoin.Round })
                 foreach (var p in parts) { g.FillPath(wb, p); g.DrawPath(wp, p); }
-            using (var db = new D.SolidBrush(Dark))
-                foreach (var p in parts) g.FillPath(db, p);
+            using (var db = new D.SolidBrush(Dark)) using (var dp = new D.Pen(Dark, round) { LineJoin = D.Drawing2D.LineJoin.Round })
+                foreach (var p in parts) { g.FillPath(db, p); g.DrawPath(dp, p); }
             foreach (var p in parts) p.Dispose();
         }
     }

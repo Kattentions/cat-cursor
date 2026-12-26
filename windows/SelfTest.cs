@@ -105,6 +105,23 @@ static class SelfTest
             Go2(45, (t, i) => At(500, 500)); Check(hs.name + ": nothing left while asleep", pw.Empty);
         }
 
+        {   // hide while typing
+            var tf = new TypingFlee();
+            void Tick(int n, Func<int, bool> typed, bool moved = false)
+            { for (int i = 0; i < n; i++) tf.Step(1 / 60.0, typed(i), moved, false, true, moved ? 0 : 9); }
+            Tick(60, i => false); Check("typing: idle stays shown", !tf.typing && !tf.fleeing && !tf.fled);
+            Tick(1, i => true); Check("typing: starts a flee", tf.typing && tf.fleeing && !tf.fled && (tf.dir == -1 || tf.dir == 1), tf.dir);
+            Tick(30, i => i % 15 == 0); Check("typing: still fleeing", tf.fleeing && tf.typing);
+            tf.FadeDone(0.5); Check("typing: not done before the fade ends", tf.fleeing);
+            tf.FadeDone(0.01); Check("typing: fled after the fade", !tf.fleeing && tf.fled && tf.typing);
+            Tick(60, i => i % 15 == 0); Check("typing: stays gone, no second flee", tf.typing && tf.fled && !tf.fleeing);
+            Tick(120, i => false); Check("typing: comes back after the keys stop", !tf.typing && !tf.fled && !tf.fleeing);
+            Tick(1, i => true); Check("typing: flees again", tf.typing && tf.fleeing);
+            Tick(10, i => false, moved: true); Check("typing: a pointer move brings it back", !tf.typing && !tf.fleeing && !tf.fled);
+            var tf2 = new TypingFlee(); for (int i = 0; i < 60; i++) tf2.Step(1 / 60.0, i == 3, false, false, false, 9);
+            Check("typing: nothing when the setting is off", !tf2.typing);
+        }
+
         File.WriteAllText(path, log.ToString()); return ok;
     }
     sealed class Box { public MouseSample m; }
@@ -198,6 +215,23 @@ static class SelfTest
         foreach (bool red in new[] { true, false }) { Model.Red = red; Still.AppIcon(Style.Builtins[1], 256).Save(Path.Combine(dir, red ? "icon-yarn.png" : "icon-parts.png")); }
         step = "every setting"; int pressed = 0; foreach (var look in new[] { "parts", "yarn" }) { s.Dress(look); for (int i = 0; i < 6; i++) { pressed += s.ClickForm(i); Wait(0.05); } } Check("every setting moves", pressed > 100 && bad == null, pressed + " " + bad); Check("the design is remembered", model.set.look == "yarn"); s.Snap(Path.Combine(dir, "studio-after.png")); Check("own styles appear", model.custom.Count == 2 && bad == null, bad);
         step = "closing"; s.Close(); Wait(0.2); Check("closes", bad == null, bad); File.WriteAllText(Path.Combine(dir, "studio.txt"), log.ToString()); return ok;
+    }
+    public static bool CursorTest(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        SystemPointer.Replace(true, 1);
+        try
+        {
+            foreach (var id in SystemPointer.Ids)
+                using (var b = new Bitmap(96, 96)) using (var g = Graphics.FromImage(b))
+                {
+                    g.Clear(Color.FromArgb(0x88, 0x88, 0x88));
+                    IntPtr dc = g.GetHdc(); Native.DrawIconEx(dc, 0, 0, Native.LoadCursor(IntPtr.Zero, (IntPtr)id), 96, 96, 0, IntPtr.Zero, 3); g.ReleaseHdc(dc); Native.GdiFlush();
+                    b.Save(Path.Combine(dir, id + ".png"), ImageFormat.Png);
+                }
+        }
+        finally { SystemPointer.Restore(); }
+        return true;
     }
     public static bool MenuTest(string dir)
     {

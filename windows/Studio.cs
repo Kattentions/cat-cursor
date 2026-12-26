@@ -26,7 +26,7 @@ sealed class Studio : Window
 {
     Brush Gold => Toy.B(Toy.Accent(model)); Brush Page => Toy.B(Toy.Page(model)); Brush Card => Toy.B(Toy.Card(model)); Brush Soft => Toy.B(Toy.Soft(model)); Brush Dark => Toy.B("111111"); Brush Ink => Toy.B(Toy.Ink(model));
     static Brush B(string hex) { var c = Skin.Rgb(hex); var b = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)); b.Freeze(); return b; }
-    static readonly ResourceDictionary Look = (ResourceDictionary)XamlReader.Parse(@"
+    internal static readonly ResourceDictionary Look = (ResourceDictionary)XamlReader.Parse(@"
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
   <Style x:Key='focus'><Setter Property='Control.Template'><Setter.Value><ControlTemplate><Border Margin='-2' CornerRadius='15' BorderThickness='2' BorderBrush='#1D1D1F'/></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key='pill' TargetType='Button'>
@@ -210,7 +210,7 @@ sealed class Studio : Window
         }
     }
     public static System.Drawing.Bitmap ThumbPicture(Style s, int px) => Still.Image(s, heading: -2.2f, scale: px / (s.animal == Animal.picture ? 136f : 142f) + 0.0001f, crop: s.animal == Animal.picture ? new System.Drawing.RectangleF(52, 40, 136, 136) : new System.Drawing.RectangleF(52, 38, 142, 142));
-    static BitmapSource Thumb(Style s)
+    public static BitmapSource Thumb(Style s)
     {
         if (thumbs.TryGetValue(s.Key, out var hit)) return hit;
         if (thumbs.Count > 150) thumbs.Clear();

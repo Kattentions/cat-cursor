@@ -199,4 +199,24 @@ static class SelfTest
         step = "every setting"; int pressed = 0; foreach (var look in new[] { "parts", "yarn" }) { s.Dress(look); for (int i = 0; i < 6; i++) { pressed += s.ClickForm(i); Wait(0.05); } } Check("every setting moves", pressed > 100 && bad == null, pressed + " " + bad); Check("the design is remembered", model.set.look == "yarn"); s.Snap(Path.Combine(dir, "studio-after.png")); Check("own styles appear", model.custom.Count == 2 && bad == null, bad);
         step = "closing"; s.Close(); Wait(0.2); Check("closes", bad == null, bad); File.WriteAllText(Path.Combine(dir, "studio.txt"), log.ToString()); return ok;
     }
+    public static bool MenuTest(string dir)
+    {
+        Directory.CreateDirectory(dir); Watch(Path.Combine(dir, "menutest.txt"), 90);
+        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        var model = new Model(); model.set.sounds = true;
+        void Wait(double secs) { var f = new DispatcherFrame(); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(secs) }; t.Tick += (o, e) => { t.Stop(); f.Continue = false; }; t.Start(); Dispatcher.PushFrame(f); }
+        Exception bad = null; app.DispatcherUnhandledException += (o, e) => { bad = e.Exception; e.Handled = true; };
+        var m = new TrayMenu(model, new Overlay(model), () => { }, () => { });
+        m.ShowAt(new Point(1200, 950)); Wait(0.6);
+        Check("the menu opens by the pointer", m.IsLoaded && m.ActualWidth > 200 && m.ActualHeight > 150 && bad == null, m.ActualWidth + "x" + m.ActualHeight + " at " + m.Left + "," + m.Top + " " + bad);
+        Check("it stays inside the screen", m.Left >= 0 && m.Top >= 0, m.Left + "," + m.Top);
+        Shot(Path.Combine(dir, "menu.png"));
+        m.ShowStyles(); Wait(0.5);
+        Check("the style list opens", m.StylesOpen && m.IsVisible && bad == null, bad);
+        Shot(Path.Combine(dir, "menu-styles.png"));
+        m.Dismiss(); Wait(0.3);
+        Check("it closes without errors", bad == null && !m.IsVisible, bad);
+        File.WriteAllText(Path.Combine(dir, "menutest.txt"), log.ToString()); return ok;
+    }
+
 }

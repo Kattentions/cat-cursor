@@ -71,11 +71,11 @@ static class Native
 enum Hearing { all, administrator, elsewhere }     // elsewhere: the permission, lock or sign-in screen
 static class Reach
 {
-    static readonly bool weAreAdministrator = Administrator(Native.GetCurrentProcess()); static uint lastPid; static bool lastAnswer;
+    static readonly bool weAreAdministrator = Administrator(Native.GetCurrentProcess()), uiAccess = UIAccess(Native.GetCurrentProcess()); static uint lastPid; static bool lastAnswer;
     public static Hearing Now()
     {
         var d = Native.OpenInputDesktop(0, false, 1); if (d == IntPtr.Zero) return Hearing.elsewhere; Native.CloseDesktop(d);
-        if (weAreAdministrator) return Hearing.all;
+        if (weAreAdministrator || uiAccess) return Hearing.all;      // UIAccess reads input for every integrity level, elevated apps included
         Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out uint pid); if (pid == 0) return Hearing.all;
         if (pid != lastPid)
         {
@@ -90,12 +90,19 @@ static class Reach
         if (!Native.OpenProcessToken(process, 8, out var t)) return true;
         try { return !Native.GetTokenInformation(t, 20, out int on, 4, out _) || on != 0; } finally { Native.CloseHandle(t); }
     }
+    /// A signed, installed (Program Files) UIAccess binary gets this from Windows even when it is not elevated.
+    static bool UIAccess(IntPtr process)
+    {
+        if (!Native.OpenProcessToken(process, 8, out var t)) return false;
+        try { return Native.GetTokenInformation(t, 26, out int on, 4, out _) && on != 0; } finally { Native.CloseHandle(t); }
+    }
 }
 
-/// Swaps Windows' arrow for a dot (or for nothing). Text, hand and resize pointers carry meaning, so those stay as they are.
+/// Swaps every Windows cursor for a dot (or for nothing): the arrow, text beam, hand, resizing arrows, spinners and the rest.
 static class SystemPointer
 {
-    static readonly uint[] Ids = { 32512, 32650 };      // the arrow, and the arrow with a spinner
+    // every OCR_* cursor: normal, ibeam, wait, cross, up, size, icon, sizenwse, sizenesw, sizewe, sizens, sizeall, no, hand, appstarting, help, pin, person
+    static readonly uint[] Ids = { 32512, 32513, 32514, 32515, 32516, 32640, 32641, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651, 32671, 32672 };
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
 

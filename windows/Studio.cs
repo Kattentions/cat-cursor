@@ -251,7 +251,7 @@ sealed class Studio : Window
         var s = model.Current;
         bool pic = s.animal == Animal.picture; int open = pic && tab > 0 && tab < 4 ? 0 : tab; card.Background = Toy.B(Toy.Card(model));
         for (int i = 0; i < tabs.Length; i++) { var b = (Border)tabs[i].Content; b.Background = Toy.B(i == open ? Toy.Accent(model) : Toy.Card(model)); b.Child.InvalidateVisual(); tabs[i].Visibility = pic && i > 0 && i < 4 ? Visibility.Collapsed : Visibility.Visible; AutomationProperties.SetName(tabs[i], L(Names[i, 0])); AutomationProperties.SetItemStatus(tabs[i], i == open ? L("state.on") : ""); }
-        string need = open == 5 ? "cursor " + model.set.look : $"{open} {model.set.look} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none}";
+        string need = open == 5 ? "cursor " + model.set.look : $"{open} {model.set.look} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none} {(int)s.pattern >= 6} {s.power}";
         if (need != form)
         {
             string was = Keyboard.FocusedElement is FrameworkElement k && side.IsAncestorOf(k) ? AutomationProperties.GetName(k) : ""; form = need; side.Children.Clear(); updates.Clear();
@@ -288,6 +288,83 @@ sealed class Studio : Window
             }
         });
         Row(t, grid); grid.Margin = new Thickness(0, 0, -6, 6);
+    }
+    /// The hero's power: seven tiles with small drawn icons.
+    void PowerPick(string t)
+    {
+        var grid = new UniformGrid { Columns = 4 }; var tiles = new List<Tuple<Button, Border, TextBlock, Pic>>();
+        var all = (Power[])Enum.GetValues(typeof(Power));
+        for (int i = 0; i < all.Length; i++)
+        {
+            Power pw = all[i]; var im = new Pic(50, 50, (g, z) => PowerIcon(g, pw, z.Width, model.Current.accent)) { HorizontalAlignment = HorizontalAlignment.Center };
+            var l = new TextBlock { Text = L("power." + pw), FontSize = 10.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
+            var p = new StackPanel(); p.Children.Add(im); p.Children.Add(l);
+            var f = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(3, 4, 3, 5), Child = p };
+            var b = Bare(f, () => model.Edit(s => s.power = pw)); b.Tag = "tile"; b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, t + ": " + L("power." + pw)); grid.Children.Add(b);
+            tiles.Add(Tuple.Create(b, f, l, im));
+        }
+        updates.Add(s =>
+        {
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                bool on = s.power == all[i]; var x = tiles[i];
+                x.Item2.Background = Toy.B(on ? Toy.Accent(model) : Toy.Tile(model)); x.Item3.Foreground = Toy.B(on ? Toy.Ink(model) : "111111"); x.Item3.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
+                AutomationProperties.SetItemStatus(x.Item1, on ? L("state.on") : ""); x.Item4.InvalidateVisual();
+            }
+        });
+        Row(t, grid); grid.Margin = new Thickness(0, 0, -6, 6);
+    }
+    static void PowerIcon(DrawingContext g, Power p, double side, string hex)
+    {
+        if (side <= 0) return;
+        g.PushTransform(new ScaleTransform(side / 52, side / 52));
+        var b = Toy.B(hex); var pen = Toy.Line(b, 3.4);
+        Geometry Poly(params double[] pt) => Toy.Shape(new Point(pt[0], pt[1]), true, c => { for (int i = 2; i < pt.Length; i += 2) c.LineTo(new Point(pt[i], pt[i + 1]), true, true); });
+        switch (p)
+        {
+            case Power.none:
+                g.DrawEllipse(null, pen, new Point(26, 26), 13.5, 13.5); g.DrawLine(pen, new Point(16, 36), new Point(36, 16));
+                break;
+            case Power.lightning:
+                g.DrawGeometry(b, pen, Poly(30, 4, 11, 29, 23, 29, 19, 48, 41, 21, 28, 21));
+                break;
+            case Power.fire:
+                g.DrawGeometry(b, pen, Toy.Shape(new Point(26, 47), true, c =>
+                {
+                    c.BezierTo(new Point(9, 36), new Point(13, 24), new Point(19, 17), true, true);
+                    c.BezierTo(new Point(18, 24), new Point(22, 27), new Point(23, 22), true, true);
+                    c.BezierTo(new Point(22, 13), new Point(26, 8), new Point(27, 4), true, true);
+                    c.BezierTo(new Point(32, 10), new Point(35, 18), new Point(32, 26), true, true);
+                    c.BezierTo(new Point(34, 24), new Point(36, 21), new Point(36, 18), true, true);
+                    c.BezierTo(new Point(43, 28), new Point(43, 41), new Point(26, 47), true, true);
+                }));
+                break;
+            case Power.ice:
+                for (int i = 0; i < 3; i++)
+                {
+                    double a = i * Math.PI / 3, cx = Math.Cos(a), sy = Math.Sin(a);
+                    g.DrawLine(pen, new Point(26 - cx * 19, 26 - sy * 19), new Point(26 + cx * 19, 26 + sy * 19));
+                    foreach (double sgn in new[] { -1.0, 1.0 })
+                    {
+                        double bx = 26 + cx * 13 * sgn, by = 26 + sy * 13 * sgn;
+                        foreach (double t in new[] { -1.0, 1.0 }) { double a2 = a + t * Math.PI / 3 * 0.8; g.DrawLine(Toy.Line(b, 2.6), new Point(bx, by), new Point(bx + Math.Cos(a2) * 6 * sgn, by + Math.Sin(a2) * 6 * sgn)); }
+                    }
+                }
+                break;
+            case Power.quake:
+                g.DrawGeometry(null, pen, Toy.Shape(new Point(4, 42), false, c => { c.LineTo(new Point(17, 18), true, true); c.LineTo(new Point(25, 31), true, true); c.LineTo(new Point(34, 12), true, true); c.LineTo(new Point(48, 42), true, true); }));
+                g.DrawLine(pen, new Point(6, 45), new Point(46, 45));
+                break;
+            case Power.shadow:
+                g.DrawEllipse(b, null, new Point(19, 28), 10, 10); g.DrawEllipse(b, null, new Point(33, 24), 11, 11); g.DrawEllipse(b, null, new Point(27, 32), 9, 8);
+                g.DrawRoundedRectangle(b, null, new Rect(11, 27, 30, 12), 6, 6);
+                break;
+            case Power.stars:
+                g.DrawGeometry(b, pen, Poly(24, 3, 29, 19, 45, 24, 29, 29, 24, 45, 19, 29, 3, 24, 19, 19));
+                g.DrawGeometry(b, null, Poly(39, 31, 41, 38, 48, 40, 41, 42, 39, 49, 37, 42, 30, 40, 37, 38));
+                break;
+        }
+        g.Pop();
     }
     PlaySlider Slide(string t, string bit, double lo, double hi, Func<Style, double> get, Action<Style, double> put) => Slide(t, bit, lo, hi, get, v => model.Edit(s => put(s, v)));
     PlaySlider Slide(string t, string bit, double lo, double hi, Func<Style, double> get, Action<double> put)
@@ -351,12 +428,15 @@ sealed class Studio : Window
         else if (open == 3)
         {
             Pick(L("edit.wearing"), Skin.AccessoryLabels, x => (int)x.accessory, (x, i) => x.accessory = (Accessory)i);
-            if (s.accessory != Accessory.none) Tint(L("edit.itsColour"), x => x.accessoryColor, (x, v) => x.accessoryColor = v);
+            if (s.accessory != Accessory.none || (int)s.pattern >= 6) Tint(L("edit.itsColour"), x => x.accessoryColor, (x, v) => x.accessoryColor = v);
+            PowerPick(L("edit.power"));
+            if (s.power != Power.none) Tint(L("edit.powerColour"), x => x.accent, (x, v) => x.accent = v);
         }
         else
         {
             Slide(L("edit.edgeWidth"), "edge", 0, 2, x => x.outlineWidth, (x, v) => x.outlineWidth = (float)v); Tint(L("edit.edgeColour"), x => x.outline, (x, v) => x.outline = v);
-            Words(L("edit.says"), x => x.Says, (x, v) => { if (v != x.Says) x.word = v; }, 10); Tint(L("edit.hearts"), x => x.accent, (x, v) => x.accent = v);
+            Words(L("edit.says"), x => x.Says, (x, v) => { if (v != x.Says) x.word = v; }, 10);
+            if (s.power == Power.none) Tint(L("edit.hearts"), x => x.accent, (x, v) => x.accent = v);
         }
     }
     static string Last(string v) { var e = System.Globalization.StringInfo.GetTextElementEnumerator(v); string l = ""; while (e.MoveNext()) { var t = e.GetTextElement(); l = l.EndsWith("\u200D") || t == "\uFE0F" || t == "\u200D" || t.StartsWith("\u200D") ? l + t : t; } return l; }

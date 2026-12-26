@@ -55,6 +55,7 @@ sealed class Overlay
     readonly Model model; Thread thread; volatile bool stop;
     readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>();
     public Follower follower; public Yarn yarn;
+    public Powers powers = new Powers();
     public volatile bool HasYarn;
     /// Self-test only: replaces the real mouse, and sees every finished frame.
     public Func<double, MouseSample?> script; public Func<Hearing> hearing = Reach.Now; public Action<double, Surface, Follower> watch; public Action done;
@@ -67,7 +68,7 @@ sealed class Overlay
         stop = false; thread = new Thread(() => { try { Loop(); } catch (Exception e) { failed = e; SystemPointer.Restore(true); Program.Oops(e); } }) { IsBackground = true, Name = "cat" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
     }
-    public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
+    public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; powers.Clear(); SystemPointer.Restore(); }
     public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else yarn.Toss(); });
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
@@ -75,12 +76,12 @@ sealed class Overlay
     void Loop()
     {
         Native.timeBeginPeriod(1);
-        using (var win = new Layer(false)) using (var ears = new Ears())
+        using (var win = new Layer(false)) using (var ears = new Ears()) using (var sparkWin = new Layer(false))
         {
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; bool sparkShowing = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -100,7 +101,7 @@ sealed class Overlay
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
                     var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
-                    if (!away) win.Raise();     // the taskbar comes forward whenever it is used
+                    if (!away) { win.Raise(); if (sparkShowing) sparkWin.Raise(); }     // the taskbar comes forward whenever it is used
                 }
                 // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
                 // Windows hides clicks in administrator programs from us, so there the guess would be wrong.
@@ -134,6 +135,35 @@ sealed class Overlay
                     win.Present(left, bottom - h, fade * model.set.opacity); watch?.Invoke(scripted, c, follower);
                 }
                 else win.Present(left, bottom - h, 0);
+                // The hero's power trail, drawn on its own see-through layer around the sparks.
+                {
+                    var heroStyle = model.Current; var hero = heroStyle.animal == Animal.picture ? Power.none : heroStyle.power;
+                    if (hero != Power.none || !powers.Empty)
+                    {
+                        double hd = follower.anim.heading, palpha = fade * model.set.opacity;
+                        var paw = new P2(follower.pos.x + Math.Cos(hd) * 33 * k, follower.pos.y + Math.Sin(hd) * 33 * 0.42 * k);
+                        powers.Step(dt, hero, heroStyle, follower.pos, k, follower.anim.act, follower.cue, paw, 0, 0, palpha < 0.5);
+                        var sparks = powers.Empty ? null : powers.Sparks(heroStyle, k);
+                        if (sparks != null && sparks.Count > 0)
+                        {
+                            double minX = double.PositiveInfinity, minY = double.PositiveInfinity, maxX = double.NegativeInfinity, maxY = double.NegativeInfinity;
+                            foreach (var sp in sparks)
+                            {
+                                double rr = Math.Max(sp.shape.x, sp.shape.y), pad = sp.shape.z == 0 ? rr * 4 + 3 : rr * 1.5 + 2;
+                                minX = Math.Min(minX, Math.Min(sp.ab.x, sp.ab.z) - pad); maxX = Math.Max(maxX, Math.Max(sp.ab.x, sp.ab.z) + pad);
+                                minY = Math.Min(minY, Math.Min(sp.ab.y, sp.ab.w) - pad); maxY = Math.Max(maxY, Math.Max(sp.ab.y, sp.ab.w) + pad);
+                            }
+                            int sl = (int)Math.Floor(minX * S), st0 = (int)Math.Floor(-maxY * S), sr = (int)Math.Ceiling(maxX * S), sb = (int)Math.Ceiling(-minY * S);
+                            int sw = Math.Max(128, ((Math.Max(1, sr - sl)) + 127) / 128 * 128), sh = Math.Max(128, ((Math.Max(1, sb - st0)) + 127) / 128 * 128);
+                            var sc = sparkWin.Canvas(sw, sh);
+                            Renderer.Shared.DrawSparks(sc, sparks, (float)(sl / S), (float)(-(st0 + sh) / S), (float)(sw / S), (float)(sh / S));
+                            if (!sparkShowing) { sparkWin.Show(true); sparkShowing = true; }
+                            sparkWin.Present(sl, st0, palpha);
+                        }
+                        else if (sparkShowing) { sparkWin.Show(false); sparkShowing = false; }
+                    }
+                    else if (sparkShowing) { sparkWin.Show(false); sparkShowing = false; }
+                }
                 yarn.Step(dt, at, m.left, S); HasYarn = yarn.Present;
 
                 // Napping costs next to nothing: drop the frame rate when little is happening.

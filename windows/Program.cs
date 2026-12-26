@@ -21,11 +21,13 @@ static class Program
     static int Main(string[] args)
     {
         string After(string flag) { int i = Array.IndexOf(args, flag); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        if (After("--dir") is string cd) Environment.SetEnvironmentVariable("CATCURSOR_DIR", cd);   // UIAccess launches lose the caller's environment, so tests take their folder as an argument
         if (After("--guard") is string pid) return Guard(int.Parse(pid));
-        bool testing = args.Any(a => a.EndsWith("test") || a == "--sheet" || a == "--icon");
+        bool testing = args.Any(a => a.EndsWith("test") || a == "--sheet" || a == "--icon" || a == "--heroes");
         try
         {
             if (After("--sheet") is string sheet) { Still.Sheet(sheet); Toys.Sheet(Path.ChangeExtension(sheet, null) + "-toys.png"); return 0; }
+            if (After("--heroes") is string heroes) { Still.Heroes(heroes); return 0; }
             if (After("--icon") is string icon) { Still.Ico(Style.Builtins[0], icon); return 0; }
             if (After("--logictest") is string log) return SelfTest.Logic(log) ? 0 : 1;
             if (After("--screentest") is string shots) return SelfTest.Screen(shots) ? 0 : 1;
@@ -47,7 +49,7 @@ static class Program
             if (!first) { show.Set(); return 0; }       // already running: just open its window
             AppDomain.CurrentDomain.UnhandledException += (o, e) => SystemPointer.Restore(true);
             AppDomain.CurrentDomain.ProcessExit += (o, e) => SystemPointer.Restore();
-            Process.Start(new ProcessStartInfo(Exe, "--guard " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(Exe, "--guard " + Process.GetCurrentProcess().Id) { UseShellExecute = true });
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
             var model = new Model(); var overlay = new Overlay(model); tray = new Tray(model, overlay, app);

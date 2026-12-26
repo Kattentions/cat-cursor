@@ -88,6 +88,23 @@ static class SelfTest
         b1.Speak(nl.id); Check("somebody's own language works", Lang.L("tab.style") == "Stijl" && Lang.L("tab.cursor") == "Cursor" && Finds("nl-BE") == nl.id, nl.id); Check("its file stays in its folder", Path.GetFullPath(Path.GetDirectoryName(nl.file)) == Path.GetFullPath(Lang.Folder)); Check("adding it again replaces it", Lang.All.Count == had);
         b1.Save(); Lang.Use("en"); var again = new Model(); Check("the language is remembered", again.set.language == nl.id && Lang.Now.id == nl.id); Lang.Remove(nl); again.Speak(""); Check("a language can be removed", Lang.All.Count == had - 1 && Lang.Now.file == null); again.Speak("en"); again.Save();
         b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
+        // Heroes
+        Check("six heroes", Style.Builtins.Count(x => x.power != Power.none) == 6);
+        var olds = Style.FromJson(js.Deserialize<Dictionary<string, object>>("{\"pattern\":1,\"name\":\"Old\",\"accent\":\"E5B437\",\"accessory\":\"collar\",\"fluff\":1,\"outline\":\"FAFAF7\",\"ears\":1,\"word\":\"MEOW!\",\"head\":1,\"pupil\":\"15181C\",\"eye\":\"F2D24B\",\"accessoryColor\":\"D8392F\",\"animal\":\"cat\",\"eyeSize\":1,\"outlineWidth\":1,\"fur2\":\"59626F\",\"pupilSize\":0.8,\"inner\":\"C8A3A6\",\"nose\":true,\"chub\":1,\"tail\":1,\"id\":\"OLD\",\"fur\":\"8E97A3\"}"));
+        Check("styles saved before heroes still open", olds.power == Power.none);
+        var heroCopy = Style.FromJson(js.Deserialize<Dictionary<string, object>>(js.Serialize(Style.Builtins.First(x => x.id == "voltpaw").ToJson())));
+        Check("hero styles survive saving", heroCopy.power == Power.lightning && heroCopy.pattern == Pattern.hood && heroCopy.accessory == Accessory.cape);
+        foreach (var hs in Style.Builtins)
+        {
+            var pw = new Powers(); bool hero = hs.power != Power.none; var ff = Fresh(); int most = 0; double slow = 0;
+            void Go2(double secs, Func<double, int, MouseSample> g2) { for (int i = 0; i < (int)(secs * 60); i++) { ff.step(1 / 60.0, g2(i / 60.0, i)); var t0 = System.Diagnostics.Stopwatch.GetTimestamp(); pw.Step(1 / 60.0, hs.power, hs, ff.pos, 0.72, ff.anim.act, ff.cue, ff.pos); most = Math.Max(most, pw.Sparks(hs, 0.72).Count); slow = Math.Max(slow, (System.Diagnostics.Stopwatch.GetTimestamp() - t0) / (double)System.Diagnostics.Stopwatch.Frequency); } }
+            Go2(3, (t, i) => At(500 + 700 * Math.Sin(t * 4), 500 + 300 * Math.Cos(t * 5))); int trail = most;
+            most = 0; Go2(3, (t, i) => At(500, 500)); most = 0;
+            Go2(0.4, (t, i) => { var m = At(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m; });
+            Check(hs.name + ": trail and tap", hero ? trail > 15 && most > 3 : trail == 0 && most == 0, $"trail {trail}, tap {most}, slowest {slow * 1000:0.00} ms");
+            Go2(45, (t, i) => At(500, 500)); Check(hs.name + ": nothing left while asleep", pw.Empty);
+        }
+
         File.WriteAllText(path, log.ToString()); return ok;
     }
     sealed class Box { public MouseSample m; }

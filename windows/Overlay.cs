@@ -121,7 +121,7 @@ sealed class Overlay
                 bool wasTyping = tf.typing;
                 tf.Step(dt, typed, realIdle < 0.05, deaf, model.set.hideTyping, realIdle);
                 if (wasTyping && !tf.typing) homing = true;                 // typing stopped: walk back instead of dashing
-                if (tf.typing || touched || M.hypot(m.p.x - follower.pos.x, m.p.y - follower.pos.y) < 45) homing = false;   // gap against the real pointer (follower.gap was the standstill lure while typing)
+                if (tf.typing || M.hypot(m.p.x - follower.pos.x, m.p.y - follower.pos.y) < 45) homing = false;   // only once it has actually caught up (moving the mouse must not cancel the walk home)
                 follower.capSpeed = homing ? 300 : 0;
                 ears.left = ears.right = ears.other = ears.events = 0; ears.scroll = 0;
 

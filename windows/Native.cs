@@ -140,7 +140,7 @@ static class SystemPointer
     {
         float r = 4.5f * scale, m = n / 2f;
         g.FillEllipse(D.Brushes.White, m - r, m - r, 2 * r, 2 * r);
-        float q = r - 1.5f * scale;
+        float q = r - 1.25f * scale;
         using (var b = new D.SolidBrush(Dark)) g.FillEllipse(b, m - q, m - q, 2 * q, 2 * q);
     }
 
@@ -156,7 +156,7 @@ static class SystemPointer
         void Arrow(float deg)
         {
             var p = new D.Drawing2D.GraphicsPath();
-            p.AddPolygon(P(5, 16, 11, 9.5f, 11, 14, 21, 14, 21, 9.5f, 27, 16, 21, 22.5f, 21, 18, 11, 18, 11, 22.5f));
+            p.AddPolygon(P(5.5f, 16, 11, 10.3f, 11, 14.4f, 21, 14.4f, 21, 10.3f, 26.5f, 16, 21, 21.7f, 21, 17.6f, 11, 17.6f, 11, 21.7f));
             if (deg != 0) using (var m = new D.Drawing2D.Matrix()) { m.RotateAt(deg, new D.PointF(16 * u, 16 * u)); p.Transform(m); }
             parts.Add(p);
         }
@@ -164,7 +164,7 @@ static class SystemPointer
         void MoveArm(float deg)
         {
             var p = new D.Drawing2D.GraphicsPath();
-            p.AddPolygon(P(16, 3.8f, 18.6f, 9.8f, 16.9f, 9.8f, 16.9f, 11.6f, 15.1f, 11.6f, 15.1f, 9.8f, 13.4f, 9.8f));
+            p.AddPolygon(P(16, 3.9f, 18.1f, 9.8f, 16.7f, 9.8f, 16.7f, 11.2f, 15.3f, 11.2f, 15.3f, 9.8f, 13.9f, 9.8f));
             if (deg != 0) using (var m = new D.Drawing2D.Matrix()) { m.RotateAt(deg, new D.PointF(16 * u, 16 * u)); p.Transform(m); }
             parts.Add(p);
         }
@@ -173,13 +173,13 @@ static class SystemPointer
         switch (id)
         {
             case 32513:   // text beam
-                Rect(12f, 6.4f, 8, 2.2f); Rect(12f, 23.4f, 8, 2.2f); Rect(14.9f, 7.4f, 2.2f, 17.2f); break;
+                Rect(12.5f, 6.6f, 7, 1.8f); Rect(12.5f, 23.6f, 7, 1.8f); Rect(15.1f, 7.5f, 1.8f, 17); break;
             case 32514:   // busy: hourglass
-                Poly(11, 6.5f, 21, 6.5f, 16, 16); Poly(11, 25.5f, 21, 25.5f, 16, 16); break;
+                Poly(11.7f, 6.8f, 20.3f, 6.8f, 16, 16); Poly(11.7f, 25.2f, 20.3f, 25.2f, 16, 16); break;
             case 32515:   // crosshair
-                Rect(7, 15, 18, 2); Rect(15, 7, 2, 18); break;
+                Rect(7, 15.2f, 18, 1.6f); Rect(15.2f, 7, 1.6f, 18); break;
             case 32516:   // up arrow
-                Poly(16, 4, 22, 13.5f, 17.7f, 13.5f, 17.7f, 27, 14.3f, 27, 14.3f, 13.5f, 10, 13.5f); break;
+                Poly(16, 4.5f, 21.2f, 13.5f, 17.3f, 13.5f, 17.3f, 27, 14.7f, 27, 14.7f, 13.5f, 10.8f, 13.5f); break;
             case 32642:   // NW-SE resize
                 Arrow(45); break;
             case 32643:   // NE-SW resize
@@ -193,30 +193,30 @@ static class SystemPointer
             case 32648:   // not allowed
                 {
                     var ring = new D.Drawing2D.GraphicsPath(D.Drawing2D.FillMode.Alternate);
-                    ring.AddEllipse(8f * u, 8f * u, 16f * u, 16f * u); ring.AddEllipse(10.8f * u, 10.8f * u, 10.4f * u, 10.4f * u);
+                    ring.AddEllipse(8f * u, 8f * u, 16f * u, 16f * u); ring.AddEllipse(10.2f * u, 10.2f * u, 11.6f * u, 11.6f * u);
                     parts.Add(ring);
-                    Rect(9.6f, 15f, 12.8f, 2f); TurnLast(45);
+                    Rect(9.8f, 15.25f, 12.4f, 1.5f); TurnLast(45);
                     break;
                 }
             case 32649:   // hand -> a paw
-                Disc(8.4f, 12.6f, 1.45f, 1.45f); Disc(13.2f, 8.6f, 1.55f, 1.55f); Disc(18.8f, 8.6f, 1.55f, 1.55f); Disc(23.6f, 12.6f, 1.45f, 1.45f);
-                Disc(16, 21.5f, 4.8f, 3.9f); break;
+                Disc(8.4f, 12.6f, 1.3f, 1.3f); Disc(13.2f, 8.6f, 1.4f, 1.4f); Disc(18.8f, 8.6f, 1.4f, 1.4f); Disc(23.6f, 12.6f, 1.3f, 1.3f);
+                Disc(16, 21.5f, 4.4f, 3.5f); break;
             case 32650:   // working in background: dot + small hourglass
-                dot = true; Poly(22, 4.6f, 28, 4.6f, 25, 9.2f); Poly(22, 14f, 28, 14f, 25, 9.2f); break;
+                dot = true; Poly(22.4f, 4.6f, 27.6f, 4.6f, 25, 9.2f); Poly(22.4f, 14f, 27.6f, 14f, 25, 9.2f); break;
             case 32651:   // help: dot + question mark
                 dot = true;
                 using (var gp = new D.Drawing2D.GraphicsPath()) using (var fam = new D.FontFamily("Segoe UI"))
                 {
-                    gp.AddString("?", fam, (int)D.FontStyle.Bold, 13.5f * u, new D.PointF(21.4f * u, -1.5f * u), D.StringFormat.GenericTypographic);
+                    gp.AddString("?", fam, (int)D.FontStyle.Regular, 14f * u, new D.PointF(21.8f * u, -0.2f * u), D.StringFormat.GenericTypographic);
                     parts.Add((D.Drawing2D.GraphicsPath)gp.Clone());
                 }
                 break;
             case 32671:   // location: a pin
-                Disc(16, 11.4f, 4.9f, 4.9f); Poly(13.5f, 15.2f, 18.5f, 15.2f, 16, 27); break;
+                Disc(16, 11.4f, 4.5f, 4.5f); Poly(14, 15.2f, 18, 15.2f, 16, 27); break;
             case 32672:   // person
                 {
-                    Disc(16, 10.2f, 3.9f, 3.9f);
-                    var bp = new D.Drawing2D.GraphicsPath(); bp.AddArc(8.5f * u, 17.5f * u, 15f * u, 13.5f * u, 180, 180); bp.CloseFigure(); parts.Add(bp);
+                    Disc(16, 10.2f, 3.6f, 3.6f);
+                    var bp = new D.Drawing2D.GraphicsPath(); bp.AddArc(9.25f * u, 17.8f * u, 13.5f * u, 12.5f * u, 180, 180); bp.CloseFigure(); parts.Add(bp);
                     break;
                 }
             default:      // arrow (and anything unknown): the dot
@@ -228,8 +228,8 @@ static class SystemPointer
         {
             // White first over every part (fill + a pen for the rim), dark on top: the rim stays outside only.
             // Both pens use round joins so the corners of the shapes are rounded.
-            float round = 1.6f * u;
-            using (var wb = new D.SolidBrush(D.Color.White)) using (var wp = new D.Pen(D.Color.White, 3.0f * u + round) { LineJoin = D.Drawing2D.LineJoin.Round })
+            float round = 1.4f * u;
+            using (var wb = new D.SolidBrush(D.Color.White)) using (var wp = new D.Pen(D.Color.White, 2.5f * u + round) { LineJoin = D.Drawing2D.LineJoin.Round })
                 foreach (var p in parts) { g.FillPath(wb, p); g.DrawPath(wp, p); }
             using (var db = new D.SolidBrush(Dark)) using (var dp = new D.Pen(Dark, round) { LineJoin = D.Drawing2D.LineJoin.Round })
                 foreach (var p in parts) { g.FillPath(db, p); g.DrawPath(dp, p); }

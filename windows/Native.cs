@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using D = System.Drawing;
 
@@ -101,6 +102,7 @@ static class Reach
 
 /// Swaps every Windows cursor for a cat-coloured one. The arrow is the dot the cat runs to; the
 /// others keep their shape (text beam, a paw for the hand, resize arrows, hourglass, crosshair...)
+/// drawn dark with a white rim, like the dot.
 /// so the pointer still says what it is standing on.
 static class SystemPointer
 {
@@ -108,7 +110,7 @@ static class SystemPointer
     public static readonly uint[] Ids = { 32512, 32513, 32514, 32515, 32516, 32640, 32641, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651, 32671, 32672 };
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
-    static readonly D.Color Ink = D.Color.FromArgb(0xC2, 0x3A, 0x54), Dark = D.Color.FromArgb(64, 64, 64);
+    static readonly D.Color Dark = D.Color.FromArgb(64, 64, 64);
 
     public static void Replace(bool dot, double scale)
     {
@@ -146,61 +148,90 @@ static class SystemPointer
     {
         g.SmoothingMode = D.Drawing2D.SmoothingMode.AntiAlias;
         float u = n / 32f;
-        D.Pen Line(D.Color c, float w) => new D.Pen(c, w) { StartCap = D.Drawing2D.LineCap.Round, EndCap = D.Drawing2D.LineCap.Round, LineJoin = D.Drawing2D.LineJoin.Round };
-        D.PointF[] Pts(params float[] a) { var p = new D.PointF[a.Length / 2]; for (int i = 0; i < p.Length; i++) p[i] = new D.PointF(a[2 * i] * u, a[2 * i + 1] * u); return p; }
-        void Seg(params float[] a) { var p = Pts(a); using (var w = Line(D.Color.White, 5.2f * u)) using (var c = Line(Ink, 2.4f * u)) { g.DrawLines(w, p); g.DrawLines(c, p); } }
-        void Poly(params float[] a) { var p = Pts(a); using (var w = Line(D.Color.White, 5.2f * u)) using (var c = Line(Ink, 2.4f * u)) { g.DrawPolygon(w, p); g.DrawPolygon(c, p); } }
-        void Blob(float cx, float cy, float rx, float ry)
+        var parts = new List<D.Drawing2D.GraphicsPath>();     // solid silhouettes; the white rim is put around the union
+        D.PointF[] P(params float[] a) { var p = new D.PointF[a.Length / 2]; for (int i = 0; i < p.Length; i++) p[i] = new D.PointF(a[2 * i] * u, a[2 * i + 1] * u); return p; }
+        void Poly(params float[] a) { var p = new D.Drawing2D.GraphicsPath(); p.AddPolygon(P(a)); parts.Add(p); }
+        void Rect(float x, float y, float w, float h) { var p = new D.Drawing2D.GraphicsPath(); p.AddRectangle(new D.RectangleF(x * u, y * u, w * u, h * u)); parts.Add(p); }
+        void Disc(float cx, float cy, float rx, float ry) { var p = new D.Drawing2D.GraphicsPath(); p.AddEllipse((cx - rx) * u, (cy - ry) * u, 2 * rx * u, 2 * ry * u); parts.Add(p); }
+        void Arrow(float deg)
         {
-            using (var w = new D.SolidBrush(D.Color.White)) g.FillEllipse(w, (cx - rx - 1.3f) * u, (cy - ry - 1.3f) * u, 2 * (rx + 1.3f) * u, 2 * (ry + 1.3f) * u);
-            using (var b = new D.SolidBrush(Ink)) g.FillEllipse(b, (cx - rx) * u, (cy - ry) * u, 2 * rx * u, 2 * ry * u);
+            var p = new D.Drawing2D.GraphicsPath();
+            p.AddPolygon(P(4, 16, 10.5f, 8.5f, 10.5f, 13, 21.5f, 13, 21.5f, 8.5f, 28, 16, 21.5f, 23.5f, 21.5f, 19, 10.5f, 19, 10.5f, 23.5f));
+            if (deg != 0) using (var m = new D.Drawing2D.Matrix()) { m.RotateAt(deg, new D.PointF(16 * u, 16 * u)); p.Transform(m); }
+            parts.Add(p);
         }
-        void Ring(float cx, float cy, float r) { using (var w = Line(D.Color.White, 5.2f * u)) using (var c = Line(Ink, 2.4f * u)) { g.DrawEllipse(w, (cx - r) * u, (cy - r) * u, 2 * r * u, 2 * r * u); g.DrawEllipse(c, (cx - r) * u, (cy - r) * u, 2 * r * u, 2 * r * u); } }
-        void Arc(float x, float y, float w2, float h2, float start, float sweep) { using (var pw = Line(D.Color.White, 5.2f * u)) using (var pc = Line(Ink, 2.4f * u)) { g.DrawArc(pw, x * u, y * u, w2 * u, h2 * u, start, sweep); g.DrawArc(pc, x * u, y * u, w2 * u, h2 * u, start, sweep); } }
+        void TurnLast(float deg) { int i = parts.Count - 1; using (var m = new D.Drawing2D.Matrix()) { m.RotateAt(deg, new D.PointF(16 * u, 16 * u)); parts[i].Transform(m); } }
+        void MoveArm(float deg)
+        {
+            var p = new D.Drawing2D.GraphicsPath();
+            p.AddPolygon(P(16, 3, 20.2f, 9.8f, 17.4f, 9.8f, 17.4f, 12.8f, 14.6f, 12.8f, 14.6f, 9.8f, 11.8f, 9.8f));
+            if (deg != 0) using (var m = new D.Drawing2D.Matrix()) { m.RotateAt(deg, new D.PointF(16 * u, 16 * u)); p.Transform(m); }
+            parts.Add(p);
+        }
+        bool dot = false;
 
         switch (id)
         {
             case 32513:   // text beam
-                Seg(16, 7, 16, 25); Seg(12, 7, 20, 7); Seg(12, 25, 20, 25); break;
+                Rect(11.5f, 5.5f, 9, 3); Rect(11.5f, 23.5f, 9, 3); Rect(14.6f, 6.5f, 2.8f, 19); break;
             case 32514:   // busy: hourglass
-                Poly(10, 7, 22, 7, 17.5f, 16, 22, 25, 10, 25, 14.5f, 16); break;
+                Poly(10, 6, 22, 6, 16, 16); Poly(10, 26, 22, 26, 16, 16); break;
             case 32515:   // crosshair
-                Seg(8, 16, 24, 16); Seg(16, 8, 16, 24); break;
+                Rect(6.5f, 14.3f, 19, 3.4f); Rect(14.3f, 6.5f, 3.4f, 19); break;
             case 32516:   // up arrow
-                Seg(16, 26, 16, 9); Seg(11, 14, 16, 8, 21, 14); break;
+                Poly(16, 4, 23, 13, 18.4f, 13, 18.4f, 27, 13.6f, 27, 13.6f, 13, 9, 13); break;
             case 32642:   // NW-SE resize
-                Seg(8.5f, 8.5f, 23.5f, 23.5f); Seg(8.5f, 13.5f, 8.5f, 8.5f, 13.5f, 8.5f); Seg(23.5f, 18.5f, 23.5f, 23.5f, 18.5f, 23.5f); break;
+                Arrow(45); break;
             case 32643:   // NE-SW resize
-                Seg(23.5f, 8.5f, 8.5f, 23.5f); Seg(18.5f, 8.5f, 23.5f, 8.5f, 23.5f, 13.5f); Seg(13.5f, 23.5f, 8.5f, 23.5f, 8.5f, 18.5f); break;
+                Arrow(-45); break;
             case 32644:   // left-right resize
-                Seg(8, 16, 24, 16); Seg(12, 12, 8, 16, 12, 20); Seg(20, 12, 24, 16, 20, 20); break;
+                Arrow(0); break;
             case 32645:   // up-down resize
-                Seg(16, 8, 16, 24); Seg(12, 12, 16, 8, 20, 12); Seg(12, 20, 16, 24, 20, 20); break;
-            case 32646:   // move: both arrows, a little longer so the middle stays open
-                Seg(5, 16, 27, 16); Seg(8.5f, 13, 5, 16, 8.5f, 19); Seg(23.5f, 13, 27, 16, 23.5f, 19);
-                Seg(16, 5, 16, 27); Seg(13, 8.5f, 16, 5, 19, 8.5f); Seg(13, 23.5f, 16, 27, 19, 23.5f); break;
+                Arrow(90); break;
+            case 32646:   // move: four arrows, open in the middle
+                MoveArm(0); MoveArm(90); MoveArm(180); MoveArm(270); break;
             case 32648:   // not allowed
-                Ring(16, 16, 8); Seg(10.6f, 10.6f, 21.4f, 21.4f); break;
+                {
+                    var ring = new D.Drawing2D.GraphicsPath(D.Drawing2D.FillMode.Alternate);
+                    ring.AddEllipse(7.5f * u, 7.5f * u, 17 * u, 17 * u); ring.AddEllipse(11.9f * u, 11.9f * u, 8.2f * u, 8.2f * u);
+                    parts.Add(ring);
+                    Rect(8, 14, 16, 4); TurnLast(45);
+                    break;
+                }
             case 32649:   // hand -> a paw
-                Blob(9.8f, 13.6f, 2.5f, 2.5f); Blob(13.5f, 10.2f, 2.6f, 2.6f); Blob(18.5f, 10.2f, 2.6f, 2.6f); Blob(22.2f, 13.6f, 2.5f, 2.5f);
-                Blob(16, 21.6f, 6.6f, 5.4f); break;
+                Disc(9.6f, 13.7f, 2.35f, 2.35f); Disc(13.6f, 9.9f, 2.45f, 2.45f); Disc(18.4f, 9.9f, 2.45f, 2.45f); Disc(22.4f, 13.7f, 2.35f, 2.35f);
+                Disc(16, 21.8f, 6.4f, 5.3f); break;
             case 32650:   // working in background: dot + small hourglass
-                Dot(g, n, scale); Poly(21.5f, 4, 28.5f, 4, 25, 9, 28.5f, 14, 21.5f, 14, 25, 9); break;
+                dot = true; Poly(21.5f, 4, 28.5f, 4, 25, 9); Poly(21.5f, 14, 28.5f, 14, 25, 9); break;
             case 32651:   // help: dot + question mark
-                Dot(g, n, scale);
+                dot = true;
                 using (var gp = new D.Drawing2D.GraphicsPath()) using (var fam = new D.FontFamily("Segoe UI"))
                 {
                     gp.AddString("?", fam, (int)D.FontStyle.Bold, 15f * u, new D.PointF(21f * u, -3f * u), D.StringFormat.GenericTypographic);
-                    using (var pw = new D.Pen(D.Color.White, 3.2f * u) { LineJoin = D.Drawing2D.LineJoin.Round }) g.DrawPath(pw, gp);
-                    using (var br = new D.SolidBrush(Ink)) g.FillPath(br, gp);
+                    parts.Add((D.Drawing2D.GraphicsPath)gp.Clone());
                 }
                 break;
             case 32671:   // location: a pin
-                Ring(16, 11.5f, 5.6f); Seg(16, 17, 16, 27); break;
+                Disc(16, 11.5f, 5.4f, 5.4f); Poly(13.2f, 15.5f, 18.8f, 15.5f, 16, 27.5f); break;
             case 32672:   // person
-                Ring(16, 10.5f, 4.2f); Arc(7.5f, 17, 17, 15, 180, 180); break;
+                {
+                    Disc(16, 10.2f, 4.3f, 4.3f);
+                    var bp = new D.Drawing2D.GraphicsPath(); bp.AddArc(7.5f * u, 17f * u, 17f * u, 15f * u, 180, 180); bp.CloseFigure(); parts.Add(bp);
+                    break;
+                }
             default:      // arrow (and anything unknown): the dot
-                Dot(g, n, scale); break;
+                dot = true; break;
+        }
+
+        if (dot) Dot(g, n, scale);
+        if (parts.Count > 0)
+        {
+            // White first over every part (fill + a 3 px pen for the rim), dark on top: the rim stays outside only.
+            using (var wb = new D.SolidBrush(D.Color.White)) using (var wp = new D.Pen(D.Color.White, 3.0f * u) { LineJoin = D.Drawing2D.LineJoin.Round })
+                foreach (var p in parts) { g.FillPath(wb, p); g.DrawPath(wp, p); }
+            using (var db = new D.SolidBrush(Dark))
+                foreach (var p in parts) g.FillPath(db, p);
+            foreach (var p in parts) p.Dispose();
         }
     }
 

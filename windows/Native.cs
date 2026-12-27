@@ -111,11 +111,15 @@ static class SystemPointer
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
     static readonly D.Color Dark = D.Color.FromArgb(64, 64, 64);
+    // The cat's own coat: fur fills the shape, its outline is the rim (same colours the sprite is drawn with).
+    static D.Color ink = Dark, rim = D.Color.White;
 
-    public static void Replace(bool dot, double scale)
+    public static void Replace(bool dot, double scale, Style look = null)
     {
         lock (gate)
         {
+            ink = look != null ? Style.Rgb(look.fur) : Dark;
+            rim = look != null ? Style.Rgb(look.outline) : D.Color.White;
             foreach (var id in Ids) { var c = Make(id, dot, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
             changed = true;
         }
@@ -139,9 +143,9 @@ static class SystemPointer
     static void Dot(D.Graphics g, int n, float scale)
     {
         float r = 4.5f * scale, m = n / 2f;
-        g.FillEllipse(D.Brushes.White, m - r, m - r, 2 * r, 2 * r);
+        using (var wb = new D.SolidBrush(rim)) g.FillEllipse(wb, m - r, m - r, 2 * r, 2 * r);
         float q = r - 1.25f * scale;
-        using (var b = new D.SolidBrush(Dark)) g.FillEllipse(b, m - q, m - q, 2 * q, 2 * q);
+        using (var b = new D.SolidBrush(ink)) g.FillEllipse(b, m - q, m - q, 2 * q, 2 * q);
     }
 
     static void Draw(uint id, D.Graphics g, int n, float scale)
@@ -229,9 +233,9 @@ static class SystemPointer
             // White first over every part (fill + a pen for the rim), dark on top: the rim stays outside only.
             // Both pens use round joins so the corners of the shapes are rounded.
             float round = 1.4f * u;
-            using (var wb = new D.SolidBrush(D.Color.White)) using (var wp = new D.Pen(D.Color.White, 2.5f * u + round) { LineJoin = D.Drawing2D.LineJoin.Round })
+            using (var wb = new D.SolidBrush(rim)) using (var wp = new D.Pen(rim, 2.5f * u + round) { LineJoin = D.Drawing2D.LineJoin.Round })
                 foreach (var p in parts) { g.FillPath(wb, p); g.DrawPath(wp, p); }
-            using (var db = new D.SolidBrush(Dark)) using (var dp = new D.Pen(Dark, round) { LineJoin = D.Drawing2D.LineJoin.Round })
+            using (var db = new D.SolidBrush(ink)) using (var dp = new D.Pen(ink, round) { LineJoin = D.Drawing2D.LineJoin.Round })
                 foreach (var p in parts) { g.FillPath(db, p); g.DrawPath(dp, p); }
             foreach (var p in parts) p.Dispose();
         }

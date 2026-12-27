@@ -228,7 +228,7 @@ static class SelfTest
     public static bool CursorTest(string dir)
     {
         Directory.CreateDirectory(dir);
-        SystemPointer.Replace(true, 1);
+        SystemPointer.Replace(true, 1, new Model().Current);
         try
         {
             foreach (var id in SystemPointer.Ids)

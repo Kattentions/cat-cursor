@@ -82,7 +82,7 @@ sealed class Overlay
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             var tf = new TypingFlee(); bool homing = false; double realIdle = 0; P2? lastRealP = null;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; bool sparkShowing = false;
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "", worn = ""; bool sparkShowing = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -139,7 +139,8 @@ sealed class Overlay
 
                 // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
                 string want = script != null || !model.set.hidePointer || away ? "own" : (model.set.showDot && !tf.typing ? "dot" : "none") + S;
-                if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
+                var coat = model.Current; string wear = coat.fur + "|" + coat.outline;
+                if (want != pointer || wear != worn || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S, coat); pointer = want; worn = wear; }
                 if (raise > 2) raise = 0;
 
                 if (tf.fleeing) { if (tf.fleeT > 0.15) fade += (0 - fade) * (1 - Math.Exp(-4.5 * dt)); }

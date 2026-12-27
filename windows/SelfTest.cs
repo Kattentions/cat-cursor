@@ -62,6 +62,7 @@ static class SelfTest
             Check(toy + " moves smoothly", jump < 5 && body < 95, jump + " " + body);
             Go(0.1, f, (t, i) => At(560, 500)); Check("drops the " + toy + " when the mouse moves", f.anim.act != Act.play); Go(0.4, f, (t, i) => At(560, 500)); Check("and it is gone", f.anim.toyShow < 0.02f);
         }
+        { var ta = new Animator { toys = Plaything.yarn }; ta.play(Act.play); for (int i = 0; i < 40; i++) ta.step(1 / 60f); ta.heading = 2.35f; Check("a toy goes behind a cat facing away", ta.toyShow > 0.9f && Still.ToyBehind(ta)); ta.heading = -2.35f; Check("and stays in front of one facing you", !Still.ToyBehind(ta)); }
         f = Left(Plaything.none); Check("no toy, no play", !Go(39, f, (t, i) => At(500, 500)).Contains(Act.play)); f = Left(Plaything.any); Go(18, f, (t, i) => At(500, 500)); Check("surprise picks a real toy", Toys.Real.Contains(f.anim.toy) && f.anim.act == Act.play);
         Check("one sound per click", Cues(1, (t, i) => Still500((n, b) => b.m.leftClicks = n == 2 ? 1 : 0, i)).SequenceEqual(new[] { Act.leftPaw })); Check("one sound per scroll", Cues(1, (t, i) => Still500((n, b) => b.m.scroll = 4, i)).SequenceEqual(new[] { Act.roll }));
         Check("one sound per volume change", Cues(1, (t, i) => Still500((n, b) => b.m.volume = n == 1 ? 0.5f : (float?)null, i)).SequenceEqual(new[] { Act.meow }));

@@ -17,8 +17,36 @@ static class Still
         bool pic = s.animal == Animal.picture;
         var f = Rig.Build(a.pose, s, a.heading + a.spin, a.eyes, a.act == Act.loading ? M.frac(a.time * 1.1f) : -1, a.time, 1, a.wind);
         if (pic) to.Clear(); else Renderer.Shared.Draw(f, to, scale, ox, oy);
+        bool behind = ToyBehind(a);
+        if (behind)
+        {
+            if (toyLayer == null || toyLayer.w != to.w || toyLayer.h != to.h) { toyLayer?.Dispose(); toyLayer = new Surface(to.w, to.h); }
+            toyLayer.Clear();
+            using (var g = Graphics.FromImage(toyLayer.bmp)) { Effects.Setup(g, toyLayer.h, scale, ox, oy); Toys.Draw(g, a); }
+            CompositeUnder(to, toyLayer);
+        }
         if (!pic && !bones && !Effects.Active(a)) return;
-        using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, to.h, scale, ox, oy); if (pic) Sticker.Draw(g, a, s); Effects.Draw(g, a, f, s, bones && !pic); }
+        using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, to.h, scale, ox, oy); if (pic) Sticker.Draw(g, a, s); Effects.Draw(g, a, f, s, bones && !pic, behind); }
+    }
+
+    /// When the cat faces away, the toy it plays with is on its far side, so the cat's body goes over it (the Mac app puts its effects layer behind the same way).
+    public static bool ToyBehind(Animator a) => a.act == Act.play && a.toyShow > 0.02f && Math.Sin(a.heading) > 0.1f;
+
+    [ThreadStatic] static Surface toyLayer;
+
+    /// Puts `layer` under `to` (both premultiplied): the cat keeps its pixels, the layer shows where `to` is see-through.
+    static unsafe void CompositeUnder(Surface to, Surface layer)
+    {
+        uint* d = (uint*)to.bits, l = (uint*)layer.bits;
+        for (int i = 0, n = to.w * to.h; i < n; i++)
+        {
+            uint c = d[i], a = c >> 24; if (a == 255) continue;
+            uint t = l[i]; if (t == 0) continue;
+            if (a == 0) { d[i] = t; continue; }
+            uint k = 255 - a;
+            uint b = (c & 255) + (t & 255) * k / 255, g = ((c >> 8) & 255) + ((t >> 8) & 255) * k / 255, r = ((c >> 16) & 255) + ((t >> 16) & 255) * k / 255;
+            d[i] = ((a + (t >> 24) * k / 255) << 24) | (r << 16) | (g << 8) | b;
+        }
     }
 
     public static Bitmap Image(Style s, Act act = Act.idle, float t = 0, float heading = -2.3f, float scale = 2, RectangleF? crop = null, float shadow = 1, bool bones = false, Func<Pose, Pose> tweak = null)

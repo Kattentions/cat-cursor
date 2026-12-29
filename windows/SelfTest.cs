@@ -37,6 +37,11 @@ static class SelfTest
         bool Does(double secs, Act a, Action<int, Box> c) { f = Fresh(); return Go(secs, f, (t, i) => Still500(c, i)).Contains(a); }
         Check("left click", Does(0.1, Act.leftPaw, (i, b) => b.m.leftClicks = i == 2 ? 1 : 0)); Check("right click", Does(0.1, Act.rightPaw, (i, b) => b.m.rightClicks = i == 2 ? 1 : 0)); Check("middle click", Does(0.1, Act.bothPaws, (i, b) => b.m.otherClicks = i == 2 ? 1 : 0));
         f = Fresh(); Check("drag", Go(0.5, f, (t, i) => { var m = At(500 + 100 * t, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m; }).Contains(Act.drag));
+        f = Fresh(); Go(1, f, (t, i) => { var m = At(500 + 100 * t, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m; }); float slowDrag = f.anim.gait;
+        f = Fresh(); Go(1, f, (t, i) => { var m = At(500 + 500 * t, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m; }); float quickDrag = f.anim.gait;
+        Check("drag legs keep up with the pointer", f.anim.act == Act.drag && quickDrag > slowDrag + 0.2f, slowDrag + " " + quickDrag);
+        f = Fresh(); Go(0.6, f, (t, i) => { var m = At(500 + 500 * t, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m; }); Go(0.5, f, (t, i) => { var m = At(800, 500); m.left = true; return m; });
+        Check("drag legs stop when the hand stops", f.anim.act == Act.drag && f.anim.gait < 0.05f, f.anim.gait);
         Go(1, f, (t, i) => At(550, 500)); Check("drag ends", f.anim.act == Act.idle, f.anim.act);
         Check("scroll rolls", Does(0.4, Act.roll, (i, b) => b.m.scroll = 4)); Go(1, f, (t, i) => At(500, 500)); Check("roll ends", f.anim.act == Act.idle, f.anim.act);
         Check("volume talks", Does(0.1, Act.meow, (i, b) => b.m.volume = i == 1 ? 0.5f : (float?)null)); Check("busy waits", Does(0.2, Act.loading, (i, b) => b.m.busy = true));

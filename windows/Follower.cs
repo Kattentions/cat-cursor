@@ -138,7 +138,9 @@ sealed class Follower
         else if (idle > 6) { if (idle > nextStretch) { nextStretch = idle + random(14, 24); anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);
 
-        anim.gait = anim.act == Act.run ? (float)Math.Min(3.4, Math.Max(2, unit / 120)) : (float)Math.Min(2.6, Math.Max(1.1, unit / 55));
+        // Drag keeps the walk stride, so scale its cadence like the walk's and let it reach the run's ceiling; no floor, so a held-still button stops the legs.
+        anim.gait = anim.act == Act.run ? (float)Math.Min(3.4, Math.Max(2, unit / 120))
+            : anim.act == Act.drag ? (float)Math.Min(3.4, unit / 55) : (float)Math.Min(2.6, Math.Max(1.1, unit / 55));
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }

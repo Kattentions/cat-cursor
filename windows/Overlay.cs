@@ -101,7 +101,7 @@ sealed class Overlay
                     busy = known && (ci.cursor == SystemPointer.Starting || ci.cursor == SystemPointer.Wait);
                     var gt = new Native.GUITHREAD { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.GUITHREAD)) };
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
-                    away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
+                    away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && (q == 2 || q == 3);       // a full-screen app (2) or a 3D game (3)
                     var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
                     if (hidden != model.set.hideShot) { hidden = model.set.hideShot; win.HideFromCapture(hidden); sparkWin.HideFromCapture(hidden); yarn.HideFromCapture(hidden); }
                     if (!away) { win.Raise(); if (sparkShowing) sparkWin.Raise(); }     // the taskbar comes forward whenever it is used
@@ -185,7 +185,7 @@ sealed class Overlay
                     }
                     else if (sparkShowing) { sparkWin.Show(false); sparkShowing = false; }
                 }
-                yarn.Step(dt, at, m.left, S); HasYarn = yarn.Present;
+                yarn.Step(dt, at, m.left, fade * model.set.opacity); HasYarn = yarn.Present;
 
                 // Napping costs next to nothing: drop the frame rate when little is happening.
                 bool quiet = follower.idle > 1.5 && M.hypot(follower.pos.x - was.x, follower.pos.y - was.y) < 0.05 && !yarn.Moving && follower.anim.act != Act.play;
@@ -207,7 +207,7 @@ sealed class Yarn
         public Action grab, away; public Ball() : base(true) { }
         protected override void WndProc(ref Message m) { if (m.Msg == 0x201) grab(); else if (m.Msg == 0x204) { away(); return; } base.WndProc(ref m); }
     }
-    Ball win; double x, y, vx, vy, spin, lx, ly, S = 1; bool grabbed, gone, red;
+    Ball win; double x, y, vx, vy, spin, lx, ly, S = 1; bool grabbed, gone, red, showing; double alpha = 1;
     const double R = 17;
     public bool Present => win != null;
     public bool Moving => win != null && (grabbed || M.hypot(vx, vy) > 3);
@@ -217,15 +217,18 @@ sealed class Yarn
         Native.GetCursorPos(out var p); S = Native.Scale(p); gone = false;
         if (win == null) win = new Ball { grab = () => { grabbed = true; vx = vy = 0; }, away = () => gone = true };
         x = lx = p.x; y = ly = p.y; vx = M.random(380, 620) * (M.random(0, 1) < 0.5 ? 1 : -1) * S; vy = M.random(-300, 300) * S;
-        Paint(); win.Show(true); win.Raise();
+        Paint(); win.Show(true); showing = true; win.Raise();
     }
-    public void Remove() { win?.Dispose(); win = null; grabbed = false; }
+    public void Remove() { win?.Dispose(); win = null; grabbed = false; showing = false; }
     public void HideFromCapture(bool on) => win?.HideFromCapture(on);
 
-    public void Step(double dt, Native.POINT p, bool held, double scale)
+    public void Step(double dt, Native.POINT p, bool held, double alpha)
     {
         if (win == null) return;
         if (gone) { Remove(); return; }
+        if (alpha != this.alpha) { this.alpha = alpha; Paint(); }
+        bool on = alpha > 0.01;
+        if (on != showing) { win.Show(on); showing = on; }     // faded out with the cat: also gone from the screen and from the mouse
         double px = (p.x - lx) / dt, py = (p.y - ly) / dt, r = R * S; lx = p.x; ly = p.y; bool was = Moving;
         if (grabbed)
         {
@@ -262,6 +265,6 @@ sealed class Yarn
                 g.Restore(st);
             }
         }
-        win.Present((int)(x - n / 2.0), (int)(y - n / 2.0), 1);
+        win.Present((int)(x - n / 2.0), (int)(y - n / 2.0), alpha);
     }
 }

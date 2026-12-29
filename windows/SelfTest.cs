@@ -119,6 +119,8 @@ static class SelfTest
             Tick(120, i => false); Check("typing: comes back after the keys stop", !tf.typing && !tf.fled && !tf.fleeing);
             Tick(1, i => true); Check("typing: flees again", tf.typing && tf.fleeing);
             Tick(10, i => false, moved: true); Check("typing: a pointer move brings it back", !tf.typing && !tf.fleeing && !tf.fled);
+            tf.Step(1 / 60.0, true, false, false, true, 9); tf.Step(1 / 60.0, true, false, false, true, 9); Check("typing: a key starts it again", tf.typing);
+            tf.Step(1 / 60.0, true, false, false, false, 9); Check("typing: turning the setting off ends it at once", !tf.typing && !tf.fleeing && !tf.fled);
             var tf2 = new TypingFlee(); for (int i = 0; i < 60; i++) tf2.Step(1 / 60.0, i == 3, false, false, false, 9);
             Check("typing: nothing when the setting is off", !tf2.typing);
         }

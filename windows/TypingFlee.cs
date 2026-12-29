@@ -13,7 +13,7 @@ sealed class TypingFlee
         if (typed && !deaf && hideTyping && realIdle > 0.3) typing = true;
         if (typing && !fleeing && !fled) { fleeing = true; dir = M.random(0, 1) < 0.5 ? -1 : 1; fleeT = 0; }
         if (fleeing) fleeT += dt;
-        if (pointerMoved || deaf || sinceTyped > Quiet) typing = false;     // pointer moved, or the typing stopped
+        if (!hideTyping || pointerMoved || deaf || sinceTyped > Quiet) typing = false;     // pointer moved, or the typing stopped
         if (!typing) { fleeing = false; fled = false; }
     }
 

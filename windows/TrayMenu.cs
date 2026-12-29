@@ -67,6 +67,7 @@ sealed class TrayMenu : Window
         list.Children.Add(styleRow);
         Add(Lang.L(overlay.HasYarn ? "menu.yarnAway" : "menu.yarnThrow"), overlay.ToggleYarn, ok: model.set.enabled);
         Add(Lang.L("menu.sounds"), () => { model.set.sounds = !model.set.sounds; model.SaveSoon(); model.Sound(Act.meow); }, model.set.sounds);
+        Add(Lang.L("menu.hideShot"), () => { model.set.hideShot = !model.set.hideShot; model.SaveSoon(); }, model.set.hideShot);
         RuleLine();
         Add(Lang.L("menu.customize"), openStudio);
         Add(Lang.L("menu.quit"), quit);

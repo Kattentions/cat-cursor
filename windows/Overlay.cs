@@ -18,6 +18,7 @@ class Layer : NativeWindow, IDisposable
         Native.UpdateLayeredWindow(Handle, IntPtr.Zero, ref at, ref size, s.dc, ref zero, 0, ref b, 2);
     }
     public void Show(bool on) => Native.ShowWindow(Handle, on ? 8 : 0);
+    public void HideFromCapture(bool on) => Native.SetWindowDisplayAffinity(Handle, on ? 0x11u : 0u);     // 0x11: WDA_EXCLUDEFROMCAPTURE (Windows 10 2004 and later)
     public void Raise() => Native.SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x413);        // other always-on-top windows may have covered us
     public void Dispose() { DestroyHandle(); s?.Dispose(); s = null; }
 }
@@ -69,7 +70,7 @@ sealed class Overlay
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
     }
     public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; powers.Clear(); SystemPointer.Restore(); }
-    public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else yarn.Toss(); });
+    public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else { yarn.Toss(); yarn.HideFromCapture(model.set.hideShot); } });
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
 
@@ -82,7 +83,7 @@ sealed class Overlay
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             var tf = new TypingFlee(); bool homing = false; double realIdle = 0; P2? lastRealP = null;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "", worn = ""; bool sparkShowing = false;
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "", worn = ""; bool sparkShowing = false, hidden = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -102,6 +103,7 @@ sealed class Overlay
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
                     var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
+                    if (hidden != model.set.hideShot) { hidden = model.set.hideShot; win.HideFromCapture(hidden); sparkWin.HideFromCapture(hidden); yarn.HideFromCapture(hidden); }
                     if (!away) { win.Raise(); if (sparkShowing) sparkWin.Raise(); }     // the taskbar comes forward whenever it is used
                 }
                 // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
@@ -218,6 +220,7 @@ sealed class Yarn
         Paint(); win.Show(true); win.Raise();
     }
     public void Remove() { win?.Dispose(); win = null; grabbed = false; }
+    public void HideFromCapture(bool on) => win?.HideFromCapture(on);
 
     public void Step(double dt, Native.POINT p, bool held, double scale)
     {

@@ -182,6 +182,11 @@ static class SelfTest
         o.hearing = () => Hearing.elsewhere; Check("the permission screen gets the normal arrow", Soon(() => SystemPointer.Fingerprint() == arrow));
         o.hearing = () => Hearing.all; Check("and the dot returns after it", Soon(() => SystemPointer.Fingerprint() == dot));
         o.Stop(); Check("gives the arrow back", SystemPointer.Fingerprint() == arrow); Check("no errors", o.failed == null, o.failed);
+        using (var probe = new Layer(false))
+        {
+            probe.HideFromCapture(true); Native.GetWindowDisplayAffinity(probe.Handle, out uint aff); Check("hides from screenshots", aff == 0x11u, aff);
+            probe.HideFromCapture(false); Native.GetWindowDisplayAffinity(probe.Handle, out aff); Check("and shows in them again", aff == 0u, aff);
+        }
         File.WriteAllText(Path.Combine(dir, "screen.txt"), log.ToString()); return ok;
     }
 
